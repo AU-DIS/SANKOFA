@@ -232,11 +232,12 @@ def generate_top_k_summary(num_timesteps = 5, n_nodes=1000, m_edges = 5, num_que
     ppr_walks = dict() #dictionary to store the complete ppr 
     ppr_cumsum_walks = dict() #dictionary to store the cumulative sum of the ppr walks
     top_k_cumsum_walks = dict()#dictionary to store the top k walks 
+    all_weights = dict()
 
     print("generating top", k)
 
     counters = dict() #dictionary to store the counters for each node 
-    cumulative_counts = Counter()#counter to store the cumulative counts of the ppr walks 
+    #cumulative_counts = Counter()#counter to store the cumulative counts of the ppr walks 
 
     # Generate the dynamic graph and queries
     #dynamic_graph, queries #= graph_and_queries(num_timesteps , n_nodes, m_edges, num_queries)
@@ -349,7 +350,36 @@ def generate_top_k_summary(num_timesteps = 5, n_nodes=1000, m_edges = 5, num_que
         count_start = time.time()
         counts = Counter(walk)
         counters[timestep] = counts
-        cumulative_counts += counts# Update cumulative counts
+        
+        keys = sorted(counters.keys())
+        cumulative_counts = Counter()
+       
+        individual_weights = dict()
+
+        decay_rate = .38
+
+        latest_timestep = keys[-1]  # Last timestep
+        decayed_counts = Counter()
+
+        start_index = max(0, len(keys) - 5)  
+        relevant_timesteps = keys[start_index:]
+        #exponentail decay
+
+        for j in relevant_timesteps:
+            
+            weight = decay_rate ** (latest_timestep - j)
+            print(f"Timestep {j} with weight {weight:.4f}")  
+            individual_weights[j] = weight
+
+            for node, count in counters[j].items():
+                decayed_counts[node] += count * weight
+
+    
+
+            cumulative_counts += decayed_counts  
+        
+        all_weights[timestep] = individual_weights
+        #cumulative_counts += counts# Update cumulative counts
         ppr_cumsum_walks[timestep] = cumulative_counts.copy() # Store cumulative counts in summaries
         
         string_counter = Counter({str(key): count for key, count in cumulative_counts.items()})# Convert keys to strings
@@ -373,7 +403,7 @@ def generate_top_k_summary(num_timesteps = 5, n_nodes=1000, m_edges = 5, num_que
 
  
         
-    return changes_over_time, random_walks, ppr_walks, ppr_cumsum_walks, top_k_cumsum_walks#, top_k_power_nx
+    return changes_over_time, random_walks, ppr_walks, ppr_cumsum_walks, top_k_cumsum_walks, all_weights#, top_k_power_nx
 
 
 
