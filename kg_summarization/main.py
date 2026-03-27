@@ -249,7 +249,7 @@ def main_():
 
 def main():
 
-    subgraph_dir =  "/home/ama/wiki_new/wiki_all"#"/Users/au735195/Pictures/wiki2017/experiments/snapshots"#"/Users/au735195/Desktop/wiki_original/snapshots_all"
+    subgraph_dir = "data/dbp"# "/Users/au735195/Pictures/wiki2017/experiments/snapshots"#"/Users/au735195/Desktop/wiki_original/snapshots_all"
 
     print("Preparing queries...")
     training_data, test_data, queries_, snapshot_files = \
@@ -312,7 +312,7 @@ def main():
             c=2,
             epsilon=0.25,
             k=K,
-            decay_rate=0.01,
+            decay_rate=0.003,
             t=t-1,
             has_next=True,
             total_timesteps=total_timesteps
@@ -330,7 +330,7 @@ def main():
         c=2,
         epsilon=0.25,
         k=K,
-        decay_rate=0.01,
+        decay_rate=0.003,
         t=total_timesteps - 1,
         has_next=False,
         total_timesteps=total_timesteps

@@ -198,7 +198,8 @@ RandomWalkResult generate_random_walks_directed_weighted(
                 walk.push_back(current);
             }
 
-            result.precomputed_walks[walk_id].push_back(walk);
+            //result.precomputed_walks[walk_id].push_back(walk);
+            result.precomputed_walks[start_node].push_back(walk);
             walk_id++;
         }
     }
@@ -316,7 +317,7 @@ unordered_map<int, vector<vector<string>>> process_walk_results(const unordered_
 // An implementation of a personalized PageRank–like random walk.
 // Starting from node w, it performs L steps; with probability epsilon it teleports to w,
 // and otherwise it randomly follows an outgoing edge.
-vector<int> compute_personalized_pagerank(int w, int L, double epsilon, 
+vector<int> _compute_personalized_pagerank_(int w, int L, double epsilon, 
                                           const unordered_map<int, vector<vector<string>>> &R,
                                           const DirectedGraph &directed_graph) {
     vector<int> walk;
@@ -341,6 +342,72 @@ vector<int> compute_personalized_pagerank(int w, int L, double epsilon,
     
     return walk;
 }
+
+
+
+vector<int> compute_personalized_pagerank(
+    int w,
+    int L,
+    double epsilon,
+    unordered_map<int, queue<vector<int>>> &precomputed_walks,  
+    const DirectedGraph &directed_graph
+) {
+    vector<int> walk;
+    int current = w;
+
+    random_device rd;
+    mt19937 gen(rd());
+    uniform_real_distribution<> dis(0.0, 1.0);
+
+    walk.push_back(current);
+
+    while (walk.size() < L) {
+        double beta = dis(gen);
+
+        // 🔁 Teleportation
+        if (beta < epsilon) {
+            current = w;
+            walk.push_back(current);
+            continue;
+        }
+
+        // 🔥 Use precomputed walk segment if available
+        if (precomputed_walks.count(current) && !precomputed_walks[current].empty()) {
+            vector<int> segment = precomputed_walks[current].front();
+            precomputed_walks[current].pop();  // consume it
+
+            // Append segment safely (respect length L)
+            for (int node : segment) {
+                if (walk.size() >= L) break;
+                walk.push_back(node);
+            }
+
+            // Teleport back to source (like Python version)
+            if (walk.size() < L) {
+                walk.push_back(w);
+                current = w;
+            }
+
+            continue;
+        }
+
+        // 🔄 Fallback: move to random neighbor
+        if (directed_graph.count(current) && !directed_graph.at(current).empty()) {
+            const vector<int>& neighbors = directed_graph.at(current);
+            uniform_int_distribution<> dis2(0, neighbors.size() - 1);
+            current = neighbors[dis2(gen)];
+
+            walk.push_back(current);
+        } 
+        else {
+            break;
+        }
+    }
+
+    return walk;
+}
+
+
 
 // Update cumulative counts from a walk and extract the top–k nodes (normalized).
 unordered_map<int, double> calculate_top_k_cumulative(const vector<int> &walk, 
@@ -528,125 +595,125 @@ TopKResult calculate_top_k_cumulative_with_weights(
 
 
 // Modify the function to return the new structure
-TopKSummaryWithWeights generate_top_k_summary(
-    int num_timesteps,
-    int num_walks,
-    std::vector<Graph_>& dynamic_graph,
-    std::unordered_map<int, std::unordered_map<int, int>>& queries,
-    double c,
-    double epsilon,
-    int k,
-    double decay_rate
-) {
-    TopKSummary summary;
-    std::unordered_map<int, std::unordered_map<int, double>> weights; // Declare weights
-    std::unordered_map<int, double> runtime_per_timestep; // Dictionary to store runtimes
-    std::unordered_map<int, double> cumCounts;
-    std::unordered_map<int, std::unordered_map<int, int>> counters;  // counters for each timestep
+// TopKSummaryWithWeights generate_top_k_summary(
+//     int num_timesteps,
+//     int num_walks,
+//     std::vector<Graph_>& dynamic_graph,
+//     std::unordered_map<int, std::unordered_map<int, int>>& queries,
+//     double c,
+//     double epsilon,
+//     int k,
+//     double decay_rate
+// ) {
+//     TopKSummary summary;
+//     std::unordered_map<int, std::unordered_map<int, double>> weights; // Declare weights
+//     std::unordered_map<int, double> runtime_per_timestep; // Dictionary to store runtimes
+//     std::unordered_map<int, double> cumCounts;
+//     std::unordered_map<int, std::unordered_map<int, int>> counters;  // counters for each timestep
 
 
-    // Result per timestep
-    std::vector<std::unordered_map<int, double>> pagerank_per_timestep;
-    Graph_ accumulated_graph; // initially empty
-    std::unordered_set<int> accumulated_personalization_set;
-    std::unordered_map<int, std::vector<std::vector<std::string>>> accumulated_walks;
-    std::unordered_set<int> accumulated_nodes;
-    //std::vector<std::unordered_map<int, std::vector<std::vector<std::string>>>> processed_R_per_t;
-    std::unordered_map<int,double> node_walk_weight;
-    std::unordered_map<int, std::unordered_map<int,double>> pi_MC_per_t;
-    std::unordered_map<int, double> prev_pagerank;             // stores PR from last timestep
-    std::unordered_map<int, std::unordered_map<int, double>> pagerank_per_t;  // stores PR per timestep
+//     // Result per timestep
+//     std::vector<std::unordered_map<int, double>> pagerank_per_timestep;
+//     Graph_ accumulated_graph; // initially empty
+//     std::unordered_set<int> accumulated_personalization_set;
+//     std::unordered_map<int, std::vector<std::vector<std::string>>> accumulated_walks;
+//     std::unordered_set<int> accumulated_nodes;
+//     //std::vector<std::unordered_map<int, std::vector<std::vector<std::string>>>> processed_R_per_t;
+//     std::unordered_map<int,double> node_walk_weight;
+//     std::unordered_map<int, std::unordered_map<int,double>> pi_MC_per_t;
+//     std::unordered_map<int, double> prev_pagerank;             // stores PR from last timestep
+//     std::unordered_map<int, std::unordered_map<int, double>> pagerank_per_t;  // stores PR per timestep
 
 
 
-    for (int t = 0; t < static_cast<int>(dynamic_graph.size()); t++) {
-        auto total_start = chrono::high_resolution_clock::now();
-        auto graph_changes_result = graph_changes_with_dummy_node(dynamic_graph, queries, t);
-        summary.changes_over_time[t] = graph_changes_result.changes;
-        std::unordered_set<int> personalization_set;
+//     for (int t = 0; t < static_cast<int>(dynamic_graph.size()); t++) {
+//         auto total_start = chrono::high_resolution_clock::now();
+//         auto graph_changes_result = graph_changes_with_dummy_node(dynamic_graph, queries, t);
+//         summary.changes_over_time[t] = graph_changes_result.changes;
+//         std::unordered_set<int> personalization_set;
 
-        // Count all nodes in the snapshot
-        unordered_set<int> nodes_set;
-        for (const auto& p : graph_changes_result.snapshot) {
-            nodes_set.insert(p.first);
-            for (const auto& q : p.second)
-                nodes_set.insert(q.first);
-        }
-        int n = nodes_set.size();
-        int L = calculate_required_walk_length(c, epsilon, k, n);
+//         // Count all nodes in the snapshot
+//         unordered_set<int> nodes_set;
+//         for (const auto& p : graph_changes_result.snapshot) {
+//             nodes_set.insert(p.first);
+//             for (const auto& q : p.second)
+//                 nodes_set.insert(q.first);
+//         }
+//         int n = nodes_set.size();
+//         int L = calculate_required_walk_length(c, epsilon, k, n);
 
 
-        int walk_length = 5;
+//         int walk_length = 5;
 
-        // Preprocess (we already have weighted edges)
-        Graph_ weighted_graph = graph_changes_result.snapshot;
+//         // Preprocess (we already have weighted edges)
+//         Graph_ weighted_graph = graph_changes_result.snapshot;
 
-        auto start = chrono::high_resolution_clock::now();
-        RandomWalkResult R;
-        if (t == 0) {
+//         auto start = chrono::high_resolution_clock::now();
+//         RandomWalkResult R;
+//         if (t == 0) {
     
-            R = generate_random_walks_directed_weighted(weighted_graph, num_walks, walk_length);
-            summary.random_walks[0] = R;
+//             R = generate_random_walks_directed_weighted(weighted_graph, num_walks, walk_length);
+//             summary.random_walks[0] = R;
 
 
-        } else {
+//         } else {
 
-            R = update_random_walks_directed_with_weights(weighted_graph, summary.random_walks[0].precomputed_walks, summary.changes_over_time[t], num_walks, walk_length);
-            summary.random_walks[0] = R;
-        }
-        auto end = chrono::high_resolution_clock::now();
-
-
-        chrono::duration<double> elapsed_update = end - start;
+//             R = update_random_walks_directed_with_weights(weighted_graph, summary.random_walks[0].precomputed_walks, summary.changes_over_time[t], num_walks, walk_length);
+//             summary.random_walks[0] = R;
+//         }
+//         auto end = chrono::high_resolution_clock::now();
 
 
-        // Create a directed graph for the walk process
-        DirectedGraph directed_graph;
-        for (const auto& p : weighted_graph) {
-            int u = p.first;
-            for (const auto& q : p.second)
-                directed_graph[u].push_back(q.first);
-        }
+//         chrono::duration<double> elapsed_update = end - start;
+
+
+//         // Create a directed graph for the walk process
+//         DirectedGraph directed_graph;
+//         for (const auto& p : weighted_graph) {
+//             int u = p.first;
+//             for (const auto& q : p.second)
+//                 directed_graph[u].push_back(q.first);
+//         }
 
 
   
-        // Process the random walk results
-        auto processed_R = process_walk_results(R.precomputed_walks);
-        //processed_R_per_t.push_back(processed_R);
+//         // Process the random walk results
+//         auto processed_R = process_walk_results(R.precomputed_walks);
+//         //processed_R_per_t.push_back(processed_R);
 
-        for (const auto& [start_node, walks] : processed_R) {
-            auto& dest = accumulated_walks[start_node];
-            dest.insert(dest.end(), walks.begin(), walks.end());
-        }
+//         for (const auto& [start_node, walks] : processed_R) {
+//             auto& dest = accumulated_walks[start_node];
+//             dest.insert(dest.end(), walks.begin(), walks.end());
+//         }
 
-        vector<int> walk = compute_personalized_pagerank(graph_changes_result.dummy_node, L, epsilon, processed_R, directed_graph);
+//         vector<int> walk = compute_personalized_pagerank(graph_changes_result.dummy_node, L, epsilon, processed_R, directed_graph);
 
-        summary.ppr_walks[t] = walk;
-        auto time_start = chrono::high_resolution_clock::now();
+//         summary.ppr_walks[t] = walk;
+//         auto time_start = chrono::high_resolution_clock::now();
 
-        auto pr3 = MCWalks::MC_CompletePath_FromWalks(processed_R);
+//         auto pr3 = MCWalks::MC_CompletePath_FromWalks(processed_R);
 
-        // Calculate top-k cumulative wi
-        auto top_k_result = calculate_top_k_cumulative_with_weights(walk, cumCounts, k, t, counters,  pr3, decay_rate, num_timesteps, n,c, epsilon);
+//         // Calculate top-k cumulative wi
+//         auto top_k_result = calculate_top_k_cumulative_with_weights(walk, cumCounts, k, t, counters,  pr3, decay_rate, num_timesteps, n,c, epsilon);
     
-        summary.top_k_cumsum_walks[t] = top_k_result.top_k;
-        summary.global_pr[t] = top_k_result.nontop_k;
-        weights[t] = top_k_result.individual_weights; // Store weights for the current timestep
+//         summary.top_k_cumsum_walks[t] = top_k_result.top_k;
+//         summary.global_pr[t] = top_k_result.nontop_k;
+//         weights[t] = top_k_result.individual_weights; // Store weights for the current timestep
 
-        auto time_end = chrono::high_resolution_clock::now();
-        chrono::duration<double> elapsed_topk = time_end - time_start;
+//         auto time_end = chrono::high_resolution_clock::now();
+//         chrono::duration<double> elapsed_topk = time_end - time_start;
 
 
-        auto total_end = chrono::high_resolution_clock::now();
-        chrono::duration<double> total_elapsed = total_end - total_start;
+//         auto total_end = chrono::high_resolution_clock::now();
+//         chrono::duration<double> total_elapsed = total_end - total_start;
 
-        // Store runtime in dictionary
-        runtime_per_timestep[t] = total_elapsed.count();
-    }
+//         // Store runtime in dictionary
+//         runtime_per_timestep[t] = total_elapsed.count();
+//     }
 
-    // Return both summary, weights, and runtime dictionary
-    return {summary, weights, runtime_per_timestep}; // Updated return statement
-}
+//     // Return both summary, weights, and runtime dictionary
+//     return {summary, weights, runtime_per_timestep}; // Updated return statement
+// }
 
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -800,7 +867,7 @@ TopKSummaryWithWeights process_one_timestep(
 
         auto start = chrono::high_resolution_clock::now();
         RandomWalkResult R;
-        if (t == 0) {
+        if (t % 20 == 0) {
     
             R = generate_random_walks_directed_weighted(weighted_graph, num_walks, walk_length);
             summary.random_walks[0] = R;
@@ -828,15 +895,44 @@ TopKSummaryWithWeights process_one_timestep(
 
   
         // Process the random walk results
+        // auto processed_R = process_walk_results(R.precomputed_walks);
+        // //processed_R_per_t.push_back(processed_R);
+
+        // for (const auto& [start_node, walks] : processed_R) {
+        //     auto& dest = accumulated_walks[start_node];
+        //     dest.insert(dest.end(), walks.begin(), walks.end());
+        // }
+
+        // vector<int> walk = compute_personalized_pagerank(graph_changes_result.dummy_node, L, epsilon, processed_R, directed_graph);
+
         auto processed_R = process_walk_results(R.precomputed_walks);
-        //processed_R_per_t.push_back(processed_R);
 
-        for (const auto& [start_node, walks] : processed_R) {
-            auto& dest = accumulated_walks[start_node];
-            dest.insert(dest.end(), walks.begin(), walks.end());
+        // 🔁 Convert directly to correct type
+        unordered_map<int, queue<vector<int>>> precomputed_walks;
+        
+        for (const auto& [node, walks] : processed_R) {
+            queue<vector<int>> q;
+        
+            for (const auto& walk : walks) {
+                vector<int> int_walk;
+        
+                for (const auto& s : walk) {
+                    int_walk.push_back(stoi(s));
+                }
+        
+                q.push(int_walk);
+            }
+        
+            precomputed_walks[node] = q;
         }
-
-        vector<int> walk = compute_personalized_pagerank(graph_changes_result.dummy_node, L, epsilon, processed_R, directed_graph);
+        
+        vector<int> walk = compute_personalized_pagerank(
+            graph_changes_result.dummy_node,
+            L,
+            epsilon,
+            precomputed_walks,
+            directed_graph
+        );
 
         summary.ppr_walks[t] = walk;
         auto time_start = chrono::high_resolution_clock::now();
@@ -845,7 +941,7 @@ TopKSummaryWithWeights process_one_timestep(
 
         // Calculate top-k cumulative wi
         //auto top_k_result = calculate_top_k_cumulative_with_weights(walk, cumCounts, k, t, counters,  pr3, decay_rate, num_timesteps, n,c, epsilon);
-        auto top_k_result = calculate_top_k_cumulative_with_weights(walk, cumCounts, k, t, counters,  pr3, decay_rate, total_timesteps, n,c, epsilon);
+        auto top_k_result = calculate_top_k_cumulative_with_weights(walk, cumCounts, k, t, counters,  pr3, decay_rate, 5, n,c, epsilon);
     
         summary.top_k_cumsum_walks[t] = top_k_result.top_k;
         summary.global_pr[t] = top_k_result.nontop_k;
@@ -867,94 +963,94 @@ TopKSummaryWithWeights process_one_timestep(
 }
 
 
-// Wrap generate_top_k_summary so that it can be called from Python.
-py::dict wrap_generate_top_k_summary(int num_timesteps,
-    int num_walks,
-    vector<Graph_>& dynamic_graph,
-    unordered_map<int, unordered_map<int,int>>& queries,
-    double c,
-    double epsilon,
-    int k,
-    double decay_rate) {
-// Call the original C++ function; internally it calls the C++ walks library.
-TopKSummaryWithWeights result = generate_top_k_summary(num_timesteps,  num_walks, dynamic_graph, queries, c, epsilon, k, decay_rate);
+// // Wrap generate_top_k_summary so that it can be called from Python.
+// py::dict wrap_generate_top_k_summary(int num_timesteps,
+//     int num_walks,
+//     vector<Graph_>& dynamic_graph,
+//     unordered_map<int, unordered_map<int,int>>& queries,
+//     double c,
+//     double epsilon,
+//     int k,
+//     double decay_rate) {
+// // Call the original C++ function; internally it calls the C++ walks library.
+// TopKSummaryWithWeights result = generate_top_k_summary(num_timesteps,  num_walks, dynamic_graph, queries, c, epsilon, k, decay_rate);
 
-// Access the summary, weights, and runtime from the result
-TopKSummary summary = result.summary;
-std::unordered_map<int, std::unordered_map<int, double>> weights = result.weights;
-std::unordered_map<int, double> runtime_per_timestep = result.runtime_per_timestep;
-
-
-// Prepare a Python dictionary to hold the results.
-py::dict result_dict;
-
-// Convert runtime_per_timestep to a Python dict
-py::dict runtime_dict;
-for (const auto& entry : runtime_per_timestep) {
-    runtime_dict[py::int_(entry.first)] = entry.second;
-}
-result_dict["runtime_per_timestep"] = runtime_dict;
-
-// Convert changes_over_time (unordered_map<int, GraphChanges>) to a Python dict.
-py::dict changes_over_time;
-for (const auto &entry : summary.changes_over_time) {
-py::dict ch;
-// Convert unordered_set and std::set to std::vector (pybind11 converts std::vector to Python list automatically).
-std::vector<int> nodes_added(entry.second.nodes_added.begin(), entry.second.nodes_added.end());
-std::vector<int> nodes_removed(entry.second.nodes_removed.begin(), entry.second.nodes_removed.end());
-// For edges, use a vector of pairs.
-std::vector<std::pair<int, int>> edges_added(entry.second.edges_added.begin(), entry.second.edges_added.end());
-std::vector<std::pair<int, int>> edges_removed(entry.second.edges_removed.begin(), entry.second.edges_removed.end());
-ch["nodes_added"] = nodes_added;
-ch["nodes_removed"] = nodes_removed;
-ch["edges_added"] = edges_added;
-ch["edges_removed"] = edges_removed;
-changes_over_time[py::int_(entry.first)] = ch;
-}
-result_dict["changes_over_time"] = changes_over_time;
-
-// Convert ppr_walks (unordered_map<int, vector<int>>)
-py::dict ppr_walks;
-for (const auto &item : summary.ppr_walks) {
-ppr_walks[py::int_(item.first)] = item.second;
-}
-result_dict["ppr_walks"] = ppr_walks;
-
-// Convert top_k_cumsum_walks (unordered_map<int, unordered_map<int, double>>)
-py::dict top_k_cumsum_walks;
-for (const auto &entry : summary.top_k_cumsum_walks) {
-py::dict inner;
-for (const auto &p : entry.second) {
-inner[py::int_(p.first)] = p.second;
-}
-top_k_cumsum_walks[py::int_(entry.first)] = inner;
-}
-result_dict["top_k_cumsum_walks"] = top_k_cumsum_walks;
+// // Access the summary, weights, and runtime from the result
+// TopKSummary summary = result.summary;
+// std::unordered_map<int, std::unordered_map<int, double>> weights = result.weights;
+// std::unordered_map<int, double> runtime_per_timestep = result.runtime_per_timestep;
 
 
-py::dict global_pr;
-for (const auto &entry : summary.global_pr) {
-py::dict inner;
-for (const auto &p : entry.second) {
-inner[py::int_(p.first)] = p.second;
-}
-global_pr[py::int_(entry.first)] = inner;
-}
-result_dict["global_pr"] = global_pr;
+// // Prepare a Python dictionary to hold the results.
+// py::dict result_dict;
 
-// Convert weights (unordered_map<int, unordered_map<int, double>>)
-py::dict all_weights;
-for (const auto& entry : weights) {
-py::dict inner;
-for (const auto& p : entry.second) {
-inner[py::int_(p.first)] = p.second;
-}
-all_weights[py::int_(entry.first)] = inner;
-}
-result_dict["all_weights"] = all_weights;
+// // Convert runtime_per_timestep to a Python dict
+// py::dict runtime_dict;
+// for (const auto& entry : runtime_per_timestep) {
+//     runtime_dict[py::int_(entry.first)] = entry.second;
+// }
+// result_dict["runtime_per_timestep"] = runtime_dict;
 
-return result_dict;
-}
+// // Convert changes_over_time (unordered_map<int, GraphChanges>) to a Python dict.
+// py::dict changes_over_time;
+// for (const auto &entry : summary.changes_over_time) {
+// py::dict ch;
+// // Convert unordered_set and std::set to std::vector (pybind11 converts std::vector to Python list automatically).
+// std::vector<int> nodes_added(entry.second.nodes_added.begin(), entry.second.nodes_added.end());
+// std::vector<int> nodes_removed(entry.second.nodes_removed.begin(), entry.second.nodes_removed.end());
+// // For edges, use a vector of pairs.
+// std::vector<std::pair<int, int>> edges_added(entry.second.edges_added.begin(), entry.second.edges_added.end());
+// std::vector<std::pair<int, int>> edges_removed(entry.second.edges_removed.begin(), entry.second.edges_removed.end());
+// ch["nodes_added"] = nodes_added;
+// ch["nodes_removed"] = nodes_removed;
+// ch["edges_added"] = edges_added;
+// ch["edges_removed"] = edges_removed;
+// changes_over_time[py::int_(entry.first)] = ch;
+// }
+// result_dict["changes_over_time"] = changes_over_time;
+
+// // Convert ppr_walks (unordered_map<int, vector<int>>)
+// py::dict ppr_walks;
+// for (const auto &item : summary.ppr_walks) {
+// ppr_walks[py::int_(item.first)] = item.second;
+// }
+// result_dict["ppr_walks"] = ppr_walks;
+
+// // Convert top_k_cumsum_walks (unordered_map<int, unordered_map<int, double>>)
+// py::dict top_k_cumsum_walks;
+// for (const auto &entry : summary.top_k_cumsum_walks) {
+// py::dict inner;
+// for (const auto &p : entry.second) {
+// inner[py::int_(p.first)] = p.second;
+// }
+// top_k_cumsum_walks[py::int_(entry.first)] = inner;
+// }
+// result_dict["top_k_cumsum_walks"] = top_k_cumsum_walks;
+
+
+// py::dict global_pr;
+// for (const auto &entry : summary.global_pr) {
+// py::dict inner;
+// for (const auto &p : entry.second) {
+// inner[py::int_(p.first)] = p.second;
+// }
+// global_pr[py::int_(entry.first)] = inner;
+// }
+// result_dict["global_pr"] = global_pr;
+
+// // Convert weights (unordered_map<int, unordered_map<int, double>>)
+// py::dict all_weights;
+// for (const auto& entry : weights) {
+// py::dict inner;
+// for (const auto& p : entry.second) {
+// inner[py::int_(p.first)] = p.second;
+// }
+// all_weights[py::int_(entry.first)] = inner;
+// }
+// result_dict["all_weights"] = all_weights;
+
+// return result_dict;
+// }
 
 
 /////////////////////////////////////////////////////

@@ -40,6 +40,8 @@ def weighted_sampling(items, weights, k):
             u = random.random()
             keys[i] = -math.log(u) / w
 
+    #idx = np.argpartition(keys, k)[:k]
+    k = min(k, len(keys) - 1)
     idx = np.argpartition(keys, k)[:k]
     return [items[i] for i in idx]
 
@@ -851,7 +853,7 @@ def prepare_queries_and_splits_(subgraph_dir):
         raise ValueError("No graph snapshots found.")
 
     # 🔥 Always use the FIRST snapshot file
-    single_snapshot = snapshot_files_all[0]
+    #single_snapshot = snapshot_files_all[0]
     #print(f"Using single graph snapshot: {single_snapshot}")
 
     # --------------------------------------------------
@@ -872,17 +874,17 @@ def prepare_queries_and_splits_(subgraph_dir):
     )
     
 
-    query_files = sorted(
-        query_files,
-        key=lambda p: int(re.search(r"query_log_snapshot_(\d+)\.pkl", p.name).group(1))
-    )
+    # query_files = sorted(
+    #     query_files,
+    #     key=lambda p: int(re.search(r"query_log_snapshot_(\d+)\.pkl", p.name).group(1))
+    # )
 
     # We fake snapshot_files so main() still works
-    snapshot_files = [single_snapshot] * len(query_files)
-    # snapshot_files = sorted(
-    #     [f for f in files if f.startswith("snapshot_") and f.endswith(".nt.gz")],
-    #     key=extract_snapshot_number
-    # )
+    # snapshot_files = [single_snapshot] * len(query_files)
+    snapshot_files = sorted(
+        [f for f in files if f.startswith("snapshot_") and f.endswith(".nt.gz")],
+        key=extract_snapshot_number
+    )
 
     
 

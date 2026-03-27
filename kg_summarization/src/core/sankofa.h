@@ -19,6 +19,7 @@
 // Random walk result structure
 struct RandomWalkResult {
     std::unordered_map<int, std::vector<std::vector<int>>> precomputed_walks;
+    
 };
 
 //Graph changes structure
@@ -61,7 +62,8 @@ std::vector<int> compute_personalized_pagerank(
     int start_node,
     int walk_length,
     double epsilon,
-    const std::unordered_map<int, std::vector<std::vector<int>>>& precomputed_walks,
+    //const std::unordered_map<int, std::vector<std::vector<int>>>& precomputed_walks,
+    std::unordered_map<int, std::queue<std::vector<int>>>& precomputed_walks,
     const std::unordered_map<int, std::unordered_map<int, double>>& graph
 );
 
