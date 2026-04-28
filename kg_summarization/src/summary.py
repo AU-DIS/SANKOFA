@@ -766,13 +766,13 @@ def process_summary_sankofa(top_k_nodes_dict,  graphs, label, weights, global_pr
                             walks_runtime=None, max_triples=None):
     """
     Fully restored Sankofa processing:
-    - Computes Future Test F1
-    - Computes Weighted Future Test F1 (never NA)
+    - Computes Present Test F1
+    - Computes Weighted Past Test F1 (never NA)
     - Computes runtime (walks + summary)
     """
 
     triples_no = {}
-    future_rows = []
+    present_rows = []
     weighted_tests = []
     summary_runtime_rows = []
 
@@ -806,7 +806,7 @@ def process_summary_sankofa(top_k_nodes_dict,  graphs, label, weights, global_pr
         log = test_data[key]
         total_F1, total_precision, total_recall = total_query_log_metrics(S, log)
 
-        future_rows.append({"Timestep": key, "Future Test F1": total_F1})
+        present_rows.append({"Timestep": key, "Present Test F1": total_F1})
 
         # HISTORICAL TESTS 
         test_weights = weights[key]
@@ -824,21 +824,21 @@ def process_summary_sankofa(top_k_nodes_dict,  graphs, label, weights, global_pr
 
 
     # BUILD DATAFRAMES 
-    df_future = pd.DataFrame(future_rows)
+    df_present = pd.DataFrame(present_rows)
     df_summary_rt = pd.DataFrame(summary_runtime_rows)
 
-    # Weighted Future Test F1
+    # Weighted Past Test F1
     if len(weighted_tests) > 0:
         df_weighted = pd.concat(weighted_tests, ignore_index=True)
         df_weighted = df_weighted.rename(columns={
             "Timestep Window": "Timestep",
-            "Total F1": "Weighted Future Test F1"
+            "Total F1": "Weighted Past Test F1"
         })
     else:
-        df_weighted = pd.DataFrame(columns=["Timestep", "Weighted Future Test F1"])
+        df_weighted = pd.DataFrame(columns=["Timestep", "Weighted Past Test F1"])
 
 
-    for df in (df_future, df_summary_rt, df_weighted):
+    for df in (df_present, df_summary_rt, df_weighted):
         if not df.empty:
             df["Timestep"] = df["Timestep"].astype(int)
 
@@ -851,11 +851,11 @@ def process_summary_sankofa(top_k_nodes_dict,  graphs, label, weights, global_pr
 
     # MERGE 
     merged = walks_runtime.merge(df_summary_rt, on="Timestep", how="right")
-    merged = merged.merge(df_future, on="Timestep", how="left")
+    merged = merged.merge(df_present, on="Timestep", how="left")
     merged = merged.merge(df_weighted, on="Timestep", how="left")
 
     # 
-    merged["Weighted Future Test F1"] = merged["Weighted Future Test F1"].fillna(0.0)
+    merged["Weighted Past Test F1"] = merged["Weighted Past Test F1"].fillna(0.0)
 
     # TOTAL RUNTIME 
     merged["Runtime (seconds)"] = (
@@ -867,8 +867,8 @@ def process_summary_sankofa(top_k_nodes_dict,  graphs, label, weights, global_pr
     sankofa = merged[[
         "Timestep",
         "Runtime (seconds)",
-        "Future Test F1",
-        "Weighted Future Test F1"
+        "Present Test F1",
+        "Weighted Past Test F1"
     ]].copy()
 
     sankofa.to_csv("sankofa_results.csv", index=False)
@@ -1312,7 +1312,7 @@ def process_summary_sankofa_streaming(
 ):
 
     triples_no = {}
-    future_rows = []
+    present_rows = []
     weighted_tests = []
     summary_runtime_rows = []
 
@@ -1358,9 +1358,9 @@ def process_summary_sankofa_streaming(
         log = test_data[key]
         total_F1, total_precision, total_recall = total_query_log_metrics(S, log)
 
-        future_rows.append({
+        present_rows.append({
             "Timestep": key,
-            "Future Test F1": total_F1
+            "Present Test F1": total_F1
         })
 
         # -------- HISTORICAL TESTS --------
@@ -1384,21 +1384,21 @@ def process_summary_sankofa_streaming(
         del S
 
     # -------- BUILD DATAFRAMES --------
-    df_future = pd.DataFrame(future_rows)
+    df_present = pd.DataFrame(present_rows)
     df_summary_rt = pd.DataFrame(summary_runtime_rows)
 
     if len(weighted_tests) > 0:
         df_weighted = pd.concat(weighted_tests, ignore_index=True)
         df_weighted = df_weighted.rename(columns={
             "Timestep Window": "Timestep",
-            "Total F1": "Weighted Future Test F1"
+            "Total F1": "Weighted Past Test F1"
         })
     else:
         df_weighted = pd.DataFrame(columns=[
-            "Timestep", "Weighted Future Test F1"
+            "Timestep", "Weighted Past Test F1"
         ])
 
-    for df in (df_future, df_summary_rt, df_weighted):
+    for df in (df_present, df_summary_rt, df_weighted):
         if not df.empty:
             df["Timestep"] = df["Timestep"].astype(int)
 
@@ -1413,10 +1413,10 @@ def process_summary_sankofa_streaming(
 
     # -------- MERGE --------
     merged = walks_runtime.merge(df_summary_rt, on="Timestep", how="right")
-    merged = merged.merge(df_future, on="Timestep", how="left")
+    merged = merged.merge(df_present, on="Timestep", how="left")
     merged = merged.merge(df_weighted, on="Timestep", how="left")
 
-    merged["Weighted Future Test F1"] = merged["Weighted Future Test F1"].fillna(0.0)
+    merged["Weighted Past Test F1"] = merged["Weighted Past Test F1"].fillna(0.0)
 
     merged["Runtime (seconds)"] = (
         merged["Runtime (summary)"].fillna(0.0) +
@@ -1426,8 +1426,8 @@ def process_summary_sankofa_streaming(
     sankofa = merged[[
         "Timestep",
         "Runtime (seconds)",
-        "Future Test F1",
-        "Weighted Future Test F1"
+        "Present Test F1",
+        "Weighted Past Test F1"
     ]].copy()
 
     if verbose:
@@ -1465,17 +1465,17 @@ def evaluate_sankofa_timestep(
         test_weights=_normalize_weights(weights),
     )
 
-    weighted_future_f1 = 0.0
+    weighted_past_f1 = 0.0
     if df_weight is not None and not df_weight.empty and "Total F1" in df_weight.columns:
-        weighted_future_f1 = float(df_weight["Total F1"].iloc[0])
+        weighted_past_f1 = float(df_weight["Total F1"].iloc[0])
 
     walk_seconds = 0.0 if walk_runtime is None else float(walk_runtime)
     sankofa_row = pd.DataFrame([
         {
             "Timestep": int(timestep),
             "Runtime (seconds)": summary_runtime + walk_seconds,
-            "Future Test F1": total_F1,
-            "Weighted Future Test F1": weighted_future_f1,
+            "Present Test F1": total_F1,
+            "Weighted Past Test F1": weighted_past_f1,
         }
     ])
     composition_row = pd.DataFrame([summary.composition_stats(timestep)])
